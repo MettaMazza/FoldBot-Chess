@@ -858,46 +858,69 @@ define push_pawn_move with moves and from_sq as Int and to_sq as Int and side as
         set ok to append_list(moves and from_sq * 64 + to_sq)
     return moves
 
+# Build the knight offsets and sliding rays once in move order.
+# Treat these four lists as read-only. Each call still owns its moves.
+define make_deltas_r:
+    set deltas_r to create_list()
+    set ok to append_list(deltas_r and 2)
+    set ok to append_list(deltas_r and 2)
+    set ok to append_list(deltas_r and 0 - 2)
+    set ok to append_list(deltas_r and 0 - 2)
+    set ok to append_list(deltas_r and 1)
+    set ok to append_list(deltas_r and 1)
+    set ok to append_list(deltas_r and 0 - 1)
+    set ok to append_list(deltas_r and 0 - 1)
+    return deltas_r
+
+set FOLD_DELTAS_R to make_deltas_r()
+
+define make_deltas_f:
+    set deltas_f to create_list()
+    set ok to append_list(deltas_f and 1)
+    set ok to append_list(deltas_f and 0 - 1)
+    set ok to append_list(deltas_f and 1)
+    set ok to append_list(deltas_f and 0 - 1)
+    set ok to append_list(deltas_f and 2)
+    set ok to append_list(deltas_f and 0 - 2)
+    set ok to append_list(deltas_f and 2)
+    set ok to append_list(deltas_f and 0 - 2)
+    return deltas_f
+
+set FOLD_DELTAS_F to make_deltas_f()
+
+define make_ray_dr:
+    set ray_dr to create_list()
+    set ok to append_list(ray_dr and 1)
+    set ok to append_list(ray_dr and 1)
+    set ok to append_list(ray_dr and 0 - 1)
+    set ok to append_list(ray_dr and 0 - 1)
+    set ok to append_list(ray_dr and 1)
+    set ok to append_list(ray_dr and 0 - 1)
+    set ok to append_list(ray_dr and 0)
+    set ok to append_list(ray_dr and 0)
+    return ray_dr
+
+set FOLD_RAY_DR to make_ray_dr()
+
+define make_ray_df:
+    set ray_df to create_list()
+    set ok to append_list(ray_df and 1)
+    set ok to append_list(ray_df and 0 - 1)
+    set ok to append_list(ray_df and 1)
+    set ok to append_list(ray_df and 0 - 1)
+    set ok to append_list(ray_df and 0)
+    set ok to append_list(ray_df and 0)
+    set ok to append_list(ray_df and 1)
+    set ok to append_list(ray_df and 0 - 1)
+    return ray_df
+
+set FOLD_RAY_DF to make_ray_df()
+
 # Pseudo-legal moves for the side to move (legality filtered afterwards).
+# Append ordinary moves directly. Pawn promotions still use push_pawn_move.
 define pseudo_moves with state:
     set moves to create_list()
     set side to get_list(state and 64)
-    set deltas_r to create_list()
-    set deltas_f to create_list()
-    set ok to append_list(deltas_r and 2)
-    set ok to append_list(deltas_f and 1)
-    set ok to append_list(deltas_r and 2)
-    set ok to append_list(deltas_f and 0 - 1)
-    set ok to append_list(deltas_r and 0 - 2)
-    set ok to append_list(deltas_f and 1)
-    set ok to append_list(deltas_r and 0 - 2)
-    set ok to append_list(deltas_f and 0 - 1)
-    set ok to append_list(deltas_r and 1)
-    set ok to append_list(deltas_f and 2)
-    set ok to append_list(deltas_r and 1)
-    set ok to append_list(deltas_f and 0 - 2)
-    set ok to append_list(deltas_r and 0 - 1)
-    set ok to append_list(deltas_f and 2)
-    set ok to append_list(deltas_r and 0 - 1)
-    set ok to append_list(deltas_f and 0 - 2)
-    set ray_dr to create_list()
-    set ray_df to create_list()
-    set ok to append_list(ray_dr and 1)
-    set ok to append_list(ray_df and 1)
-    set ok to append_list(ray_dr and 1)
-    set ok to append_list(ray_df and 0 - 1)
-    set ok to append_list(ray_dr and 0 - 1)
-    set ok to append_list(ray_df and 1)
-    set ok to append_list(ray_dr and 0 - 1)
-    set ok to append_list(ray_df and 0 - 1)
-    set ok to append_list(ray_dr and 1)
-    set ok to append_list(ray_df and 0)
-    set ok to append_list(ray_dr and 0 - 1)
-    set ok to append_list(ray_df and 0)
-    set ok to append_list(ray_dr and 0)
-    set ok to append_list(ray_df and 1)
-    set ok to append_list(ray_dr and 0)
-    set ok to append_list(ray_df and 0 - 1)
     set sq to 0
     repeat while sq < 64:
         set code to get_list(state and sq)
@@ -927,7 +950,7 @@ define pseudo_moves with state:
                             if rank == home_rank:
                                 set two_ahead to ahead + forward
                                 if get_list(state and two_ahead) == 0:
-                                    set moves to push_move(moves and sq and two_ahead)
+                                    set ok to append_list(moves and sq * 64 + two_ahead)
                 set capture_file to file - 1
                 repeat while capture_file < file + 2:
                     if capture_file > 0 - 1:
@@ -954,8 +977,8 @@ define pseudo_moves with state:
             if kind == 2:
                 set j to 0
                 repeat while j < 8:
-                    set r to rank + get_list(deltas_r and j)
-                    set f to file + get_list(deltas_f and j)
+                    set r to rank + get_list(FOLD_DELTAS_R and j)
+                    set f to file + get_list(FOLD_DELTAS_F and j)
                     if r > 0 - 1:
                         if r < 8:
                             if f > 0 - 1:
@@ -969,7 +992,7 @@ define pseudo_moves with state:
                                         if piece_is_black(victim):
                                             set blocked to 1
                                     if blocked == 0:
-                                        set moves to push_move(moves and sq and r * 8 + f)
+                                        set ok to append_list(moves and sq * 64 + (r * 8 + f))
                     set j to j + 1
             if kind > 2:
                 if kind < 6:
@@ -981,8 +1004,8 @@ define pseudo_moves with state:
                         set ray_start to 4
                     set ray to ray_start
                     repeat while ray < ray_end:
-                        set dr to get_list(ray_dr and ray)
-                        set df to get_list(ray_df and ray)
+                        set dr to get_list(FOLD_RAY_DR and ray)
+                        set df to get_list(FOLD_RAY_DF and ray)
                         set r to rank + dr
                         set f to file + df
                         set walking to 1
@@ -994,7 +1017,7 @@ define pseudo_moves with state:
                                         if f < 8:
                                             set victim to get_list(state and r * 8 + f)
                                             if victim == 0:
-                                                set moves to push_move(moves and sq and r * 8 + f)
+                                                set ok to append_list(moves and sq * 64 + (r * 8 + f))
                                                 set r to r + dr
                                                 set f to f + df
                                                 set walking to 1
@@ -1007,7 +1030,7 @@ define pseudo_moves with state:
                                                     if piece_is_white(victim):
                                                         set enemy to 1
                                                 if enemy == 1:
-                                                    set moves to push_move(moves and sq and r * 8 + f)
+                                                    set ok to append_list(moves and sq * 64 + (r * 8 + f))
                         set ray to ray + 1
             if kind == 6:
                 set dr to 0 - 1
@@ -1037,7 +1060,7 @@ define pseudo_moves with state:
                                                 if piece_is_black(victim):
                                                     set blocked to 1
                                             if blocked == 0:
-                                                set moves to push_move(moves and sq and r * 8 + f)
+                                                set ok to append_list(moves and sq * 64 + (r * 8 + f))
                         set df to df + 1
                     set dr to dr + 1
                 # castling: rights intact, path empty, king not crossing attack
@@ -1065,7 +1088,7 @@ define pseudo_moves with state:
                                         if safe_far:
                                             set safe_far to safe_far
                                         else:
-                                            set moves to push_move(moves and sq and home + 2)
+                                            set ok to append_list(moves and sq * 64 + (home + 2))
                     if long_right == 1:
                         if get_list(state and home - 1) == 0:
                             if get_list(state and home - 2) == 0:
@@ -1082,7 +1105,7 @@ define pseudo_moves with state:
                                             if safe_far:
                                                 set safe_far to safe_far
                                             else:
-                                                set moves to push_move(moves and sq and home - 2)
+                                                set ok to append_list(moves and sq * 64 + (home - 2))
         set sq to sq + 1
     return moves
 
